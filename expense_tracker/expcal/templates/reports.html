@@ -1,0 +1,92 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Expense Reports</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+</head>
+<body>
+    <div class="tracker-shell">
+        <header class="topbar">
+            <h1>Monthly Reports</h1>
+            <nav>
+                <a href="{% url 'tracker' %}" class="btn secondary">Back to Tracker</a>
+                <a href="{% url 'logout' %}" class="btn secondary">Logout</a>
+            </nav>
+        </header>
+
+        <section class="reports">
+            <h2>Monthly Expense Trend</h2>
+            <div class="chart-container">
+                <canvas id="monthlyChart"></canvas>
+            </div>
+            <h2>Monthly Expense Summary</h2>
+            {% for month, data in monthly %}
+            <div class="report-card">
+                <h3>{{ month }}</h3>
+                <div class="stats">
+                    <div class="stat">Total: ₹{{ data.total|floatformat:2 }}</div>
+                    <div class="stat">Expenses: {{ data.count }}</div>
+                </div>
+                <div class="categories">
+                    {% for cat, amt in data.categories.items %}
+                    <div class="cat-item">{{ cat }}: ₹{{ amt|floatformat:2 }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% empty %}
+            <p>No expenses yet. Add some to see reports!</p>
+            {% endfor %}
+        </section>
+    </div>
+
+    <script src="{% static 'js/main.js' %}"></script>
+    {{ monthly|json_script:"monthly-data" }}
+    <script>
+        // Monthly chart
+        const monthlyData = JSON.parse(document.getElementById('monthly-data').textContent);
+        const months = monthlyData.map(item => item[0]);
+        const totals = monthlyData.map(item => item[1].total);
+        const ctx = document.getElementById('monthlyChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: months,
+                datasets: [{
+                    label: 'Total Expenses',
+                    data: totals,
+                    borderColor: '#667eea',
+                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return '₹' + context.parsed.y.toFixed(2);
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return '₹' + value;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

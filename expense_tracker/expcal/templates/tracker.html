@@ -1,0 +1,150 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Expense Tracker Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+</head>
+<body>
+    <div class="tracker-shell">
+        <header class="topbar">
+            <h1>Expense Dashboard</h1>
+            <nav>
+                <a href="{% url 'reports' %}" class="btn secondary">Reports</a>
+                <a href="{% url 'export_csv' %}" class="btn secondary">Export CSV</a>
+                <a href="{% url 'logout' %}" class="btn secondary">Logout</a>
+            </nav>
+        </header>
+
+        <section class="cards">
+            <article class="card">Total Spent<div class="value">₹{{ total|floatformat:2 }}</div></article>
+            <article class="card">Today<div class="value">₹{{ daily|floatformat:2 }}</div></article>
+            <article class="card">Categories<div class="value">{{ categories|length }}</div></article>
+        </section>
+
+        <section class="entry">
+            <h2>Add New Expense</h2>
+            <form method="post" action="{% url 'add_expense' %}" id="expense-form">
+                {% csrf_token %}
+                <input type="text" name="title" placeholder="Expense Title" required />
+                <input type="number" step="0.01" name="amount" placeholder="Amount" required />
+                <input type="date" name="date" value="{{ now|date:'Y-m-d' }}" required />
+                <select name="category">
+                    <option>Food</option>
+                    <option>Transport</option>
+                    <option>Shopping</option>
+                    <option>Bills</option>
+                    <option>Health</option>
+                    <option>Other</option>
+                </select>
+                <textarea name="note" placeholder="Optional note"></textarea>
+                <button type="submit" class="btn primary">Add Expense</button>
+            </form>
+        </section>
+
+        <section class="history">
+            <h2>Expense History</h2>
+            <table>
+                <thead>
+                    <tr><th>Date</th><th>Title</th><th>Category</th><th>Amount</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="expenses-body">
+                    {% for e in expenses %}
+                    <tr>
+                        <td>{{ e.date }}</td>
+                        <td>{{ e.title }}</td>
+                        <td>{{ e.category }}</td>
+                        <td>₹{{ e.amount }}</td>
+                        <td>
+                            <button class="edit-btn" onclick="openEditModal({{ e.id }}, '{{ e.title }}', '{{ e.amount }}', '{{ e.category }}', '{{ e.date }}', '{{ e.note|escapejs }}')">Edit</button>
+                            <a class="delete-btn" href="{% url 'delete_expense' e.id %}">Delete</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5">No expenses yet. Add one above!</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <section class="charts">
+            <h2>Category Breakdown</h2>
+            <div class="chart-container">
+                <canvas id="categoryChart"></canvas>
+            </div>
+            <div class="category-list" id="category-summary">
+                {% for name, amount in categories.items %}
+                    <div class="cat-row"><span>{{ name }}</span><strong>₹{{ amount|floatformat:2 }}</strong></div>
+                {% empty %}
+                    <div class="cat-row"><span>No categories yet.</span></div>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+
+    <!-- Edit Modal -->
+    <div id="edit-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeEditModal()">&times;</span>
+            <h2>Edit Expense</h2>
+            <form method="post" action="" id="edit-form">
+                {% csrf_token %}
+                <input type="text" name="title" id="edit-title" placeholder="Expense Title" required />
+                <input type="number" step="0.01" name="amount" id="edit-amount" placeholder="Amount" required />
+                <input type="date" name="date" id="edit-date" required />
+                <select name="category" id="edit-category">
+                    <option>Food</option>
+                    <option>Transport</option>
+                    <option>Shopping</option>
+                    <option>Bills</option>
+                    <option>Health</option>
+                    <option>Other</option>
+                </select>
+                <textarea name="note" id="edit-note" placeholder="Optional note"></textarea>
+                <button type="submit" class="btn primary">Update Expense</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="{% static 'js/main.js' %}"></script>
+    {{ categories|json_script:"category-data" }}
+    <script>
+        // Category chart
+        const categoryData = JSON.parse(document.getElementById('category-data').textContent);
+        const labels = Object.keys(categoryData);
+        const data = Object.values(categoryData);
+        const ctx = document.getElementById('categoryChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: data,
+                    backgroundColor: [
+                        '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40'
+                    ],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.label + ': ₹' + context.parsed.toFixed(2);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
